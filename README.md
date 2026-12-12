@@ -40,10 +40,9 @@ Currículo, respostas e logins ficam em `apply_automation/dados/`, fora do git. 
 
 ## Como contribuir
 
-1. Crie uma branch a partir da `main`.
-2. Faça a mudança com testes e rode `npm test` na pasta em que mexeu.
-3. Abra um PR e coloque a label do seu squad.
-4. O merge na `main` precisa de **2 aprovações**.
+Quem é contribuidor pode fazer push direto na `main`. Antes de subir, rode `npm test` na pasta em que mexeu.
+
+Se preferir abrir um PR, coloque a label do seu squad e espere **2 aprovações** antes do merge. Isso é um combinado do time: o GitHub não bloqueia.
 
 | Squad | Label |
 |---|---|
