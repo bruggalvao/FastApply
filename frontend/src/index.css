@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "@usefluid/motion/theme.css";
+
+@theme inline {
+  --font-sans: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-fundo: var(--fundo);
+  --color-cartao: var(--cartao);
+  --color-suave: var(--suave);
+  --color-tinta: var(--tinta);
+  --color-apagado: var(--apagado);
+  --color-linha: var(--linha);
+  --color-marca: var(--marca);
+  --color-sol: var(--sol);
+  --color-noite: var(--noite);
+  --color-brasa: var(--brasa);
+  --color-azul: var(--azul);
+  --color-folha: var(--folha);
+}
+
+:root {
+  color-scheme: light dark;
+  --marca: #00a9d5;
+  --sol: #ffce00;
+  --noite: #111111;
+  --fundo: light-dark(#f4f4f4, #111111);
+  --cartao: light-dark(#ffffff, #1c1c1c);
+  --suave: light-dark(#ebebeb, #292929);
+  --tinta: light-dark(#111111, #f5f5f5);
+  --apagado: light-dark(#5f5f5f, #a6a6a6);
+  --linha: light-dark(#dedede, #363636);
+  --brasa: light-dark(#d93a1c, #ff7a5c);
+  --azul: light-dark(#00718f, #35c3e8);
+  --folha: light-dark(#13794a, #58cf93);
+
+  --fluid-accent: light-dark(#111111, #ffce00);
+  --fluid-on-accent: light-dark(#ffffff, #111111);
+  --fluid-surface: var(--cartao);
+  --fluid-surface-2: var(--suave);
+  --fluid-text: var(--tinta);
+  --fluid-text-2: var(--apagado);
+  --fluid-border: var(--linha);
+  --fluid-focus: var(--azul);
+  --fluid-radius: 14px;
+  --fluid-font: "Onest", ui-sans-serif, system-ui, sans-serif;
+  --fluid-scrim: rgba(0, 0, 0, 0.6);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@layer base {
+  html, body, #root { height: 100%; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  body { margin: 0; background: var(--fundo); color: var(--tinta); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.025em; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+  ::selection { background: var(--sol); color: var(--noite); }
+  * { scrollbar-width: thin; scrollbar-color: var(--linha) transparent; }
+}
+
+@utility cartao { background: var(--cartao); border-radius: 24px; }
+@utility tom-marca { --fluid-accent: var(--marca); --fluid-on-accent: var(--noite); }
+@utility campo {
+  min-height: 48px; width: 100%; padding: 0 16px; border-radius: 14px; border: 1px solid var(--linha);
+  background: var(--cartao); color: var(--tinta); font-size: 16px;
+  &::placeholder { color: var(--apagado); }
+}
+
+[cmdk-item] { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 14px; cursor: pointer; }
+[cmdk-item][data-selected="true"] { background: var(--suave); }
+[cmdk-group-heading] { padding: 12px 12px 6px; font-size: 13px; color: var(--apagado); }
+
+#avisos { position: fixed; inset: 12px 0 auto; width: 100%; margin: 0; padding: 0 12px; border: 0; background: transparent; overflow: visible; pointer-events: none; }
+#avisos > * { pointer-events: auto; width: fit-content; margin-inline: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
