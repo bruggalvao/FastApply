@@ -341,6 +341,18 @@ func (q *Queries) GoogleWork(ctx context.Context, arg GoogleWorkParams) ([]Googl
 	return items, nil
 }
 
+const markGoogleChange = `-- name: MarkGoogleChange :exec
+UPDATE google_connection SET change_count = change_count + 1, retry_at = NULL
+WHERE account_id = $1
+`
+
+// Whoever changes an interview calls this in the same transaction. A change by the person is worth an attempt now,
+// even while the sync waits after a failure.
+func (q *Queries) MarkGoogleChange(ctx context.Context, accountID string) error {
+	_, err := q.db.Exec(ctx, markGoogleChange, accountID)
+	return err
+}
+
 const markGoogleProblem = `-- name: MarkGoogleProblem :exec
 UPDATE google_connection SET problem = $1
 WHERE account_id = $2 AND lease_token = $3
@@ -477,6 +489,28 @@ func (q *Queries) SentGoogleEvent(ctx context.Context, arg SentGoogleEventParams
 		arg.CalendarID,
 	)
 	return err
+}
+
+const setGooglePreferences = `-- name: SetGooglePreferences :execrows
+UPDATE google_connection
+SET sending = COALESCE($1, sending),
+    reminder_minutes = COALESCE($2, reminder_minutes),
+    change_count = change_count + 1, retry_at = NULL
+WHERE account_id = $3 AND connected
+`
+
+type SetGooglePreferencesParams struct {
+	Sending   *bool
+	Reminder  *int32
+	AccountID string
+}
+
+func (q *Queries) SetGooglePreferences(ctx context.Context, arg SetGooglePreferencesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setGooglePreferences, arg.Sending, arg.Reminder, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const startGoogleEvent = `-- name: StartGoogleEvent :exec

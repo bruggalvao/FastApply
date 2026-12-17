@@ -241,6 +241,32 @@ func (p *person) cancel(item interview, cancelled bool) interview {
 	return want[interview](p.t, p.do(http.MethodPatch, "/v1/interviews/"+item.ID+"/cancel", body), http.StatusOK)
 }
 
+func (p *person) reschedule(item interview, title string, startsAt time.Time, minutes int, zone string) interview {
+	p.t.Helper()
+	body := toJSON(p.t, map[string]any{"titulo": title, "inicio": startsAt.UnixMilli(), "minutos": minutes, "fuso": zone, "atualizadaEm": item.UpdatedAt})
+	return want[interview](p.t, p.do(http.MethodPatch, "/v1/interviews/"+item.ID, body), http.StatusOK)
+}
+
+func (p *person) adjust(fields map[string]any) connection {
+	p.t.Helper()
+	return want[connection](p.t, p.do(http.MethodPatch, path, toJSON(p.t, fields)), http.StatusOK)
+}
+
+// event finds the event Google has for a summary, and fails when there is not exactly one.
+func (a *testAPI) event(t *testing.T, account, summary string) google.FakeEvent {
+	t.Helper()
+	var found []google.FakeEvent
+	for _, event := range a.google.Events(account) {
+		if event.Summary == summary {
+			found = append(found, event)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("Google has %d events %q", len(found), summary)
+	}
+	return found[0]
+}
+
 func toJSON(t *testing.T, value any) string {
 	t.Helper()
 	raw, err := json.Marshal(value)

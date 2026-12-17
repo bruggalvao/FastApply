@@ -137,3 +137,16 @@ WHERE interview_id = @interview_id AND calendar_id = @calendar_id;
 -- name: RefuseGoogleEvent :exec
 UPDATE google_event SET refused_version = @version
 WHERE interview_id = @interview_id AND calendar_id = @calendar_id;
+
+-- Whoever changes an interview calls this in the same transaction. A change by the person is worth an attempt now,
+-- even while the sync waits after a failure.
+-- name: MarkGoogleChange :exec
+UPDATE google_connection SET change_count = change_count + 1, retry_at = NULL
+WHERE account_id = $1;
+
+-- name: SetGooglePreferences :execrows
+UPDATE google_connection
+SET sending = COALESCE(sqlc.narg(sending), sending),
+    reminder_minutes = COALESCE(sqlc.narg(reminder), reminder_minutes),
+    change_count = change_count + 1, retry_at = NULL
+WHERE account_id = @account_id AND connected;

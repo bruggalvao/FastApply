@@ -830,6 +830,52 @@ paths:
           $ref: '#/components/responses/SemSessao'
         '500':
           $ref: '#/components/responses/ErroInterno'
+    patch:
+      tags: [Google Agenda]
+      operationId: ajustarConexaoGoogle
+      summary: Pausa o envio ou troca o lembrete
+      description: |
+        Mande um dos campos, ou os dois. Trocar o lembrete atualiza também os eventos que já estão no Google e ainda
+        não terminaram. Pausar mantém no Google o que já está lá; religar envia o que mudou na pausa.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enviarEntrevistas:
+                  type: boolean
+                lembrete:
+                  type: integer
+                  enum: [10, 30, 60]
+            example:
+              lembrete: 60
+      responses:
+        '200':
+          description: A conexão com as preferências novas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConexaoGoogle'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '409':
+          $ref: '#/components/responses/GoogleDesconectado'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/GoogleIndisponivel'
   /v1/google-calendar/connect:
     get:
       tags: [Google Agenda]
@@ -1005,6 +1051,7 @@ components:
             - validacao_falhou
             - conflito
             - pedido_grande
+            - google_indisponivel
         campos:
           type: array
           description: Os campos errados, quando o erro é de algum campo.
@@ -1402,6 +1449,30 @@ components:
             status: 404
             detail: Esta sessão não existe.
             codigo: nao_encontrado
+    GoogleDesconectado:
+      description: A conta não está conectada ao Google Agenda. Nada mudou.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Conecte o Google Agenda antes.
+            codigo: conflito
+    GoogleIndisponivel:
+      description: Esta cópia da API roda sem o Google configurado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            detail: O Google Agenda não está configurado neste FastApply.
+            codigo: google_indisponivel
     ErroInterno:
       description: A API falhou.
       content:

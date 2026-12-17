@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,6 +14,7 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/cookie"
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
 	"github.com/lucasmarujo/FastApply/backend/internal/google"
+	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 	"github.com/lucasmarujo/FastApply/backend/internal/request"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
@@ -82,6 +84,7 @@ func (c *Calendar) enabled() bool { return c.google != nil }
 func (c *Calendar) Routes(guard Guard, visit Visit) []servidor.Route {
 	return []servidor.Route{
 		{Pattern: "GET " + path, Handler: guard(c.show)},
+		{Pattern: "PATCH " + path, Handler: guard(c.adjust)},
 		{Pattern: "GET " + path + "/connect", Handler: visit(c.connect)},
 		{Pattern: "GET " + CallbackPath, Handler: visit(c.callback)},
 	}
@@ -106,6 +109,60 @@ func (c *Calendar) show(w http.ResponseWriter, r *http.Request, accountID string
 		return
 	}
 	request.WriteJSON(w, http.StatusOK, answer)
+}
+
+var (
+	errUnavailable  = request.Refusal{Status: http.StatusServiceUnavailable, Code: problem.GoogleUnavailable, Detail: "O Google Agenda não está configurado neste FastApply."}
+	errDisconnected = request.Refusal{Status: http.StatusConflict, Code: problem.Conflict, Detail: "Conecte o Google Agenda antes."}
+)
+
+// adjust changes what is sent and how early the reminder rings. Every unfinished event follows the new reminder.
+func (c *Calendar) adjust(w http.ResponseWriter, r *http.Request, accountID string) {
+	if !c.enabled() {
+		request.Fail(w, r, c.log, errUnavailable)
+		return
+	}
+	body, ok := request.Body(w, r)
+	if !ok {
+		return
+	}
+	var wrong []problem.Field
+	var params queries.SetGooglePreferencesParams
+	if _, sent := body["enviarEntrevistas"]; sent {
+		sending, ok := request.Read[bool](body, "enviarEntrevistas")
+		if !ok {
+			wrong = append(wrong, problem.Field{Name: "enviarEntrevistas", Message: "Use true para enviar ou false para pausar."})
+		}
+		params.Sending = &sending
+	}
+	if _, sent := body["lembrete"]; sent {
+		reminder, ok := request.Read[int32](body, "lembrete")
+		if !ok || !slices.Contains(reminderChoices, int(reminder)) {
+			wrong = append(wrong, request.OneOf("lembrete", []string{"10", "30", "60"}))
+		}
+		params.Reminder = &reminder
+	}
+	if len(wrong) == 0 && params.Sending == nil && params.Reminder == nil {
+		wrong = []problem.Field{
+			{Name: "enviarEntrevistas", Message: "Envie enviarEntrevistas, lembrete, ou os dois."},
+			{Name: "lembrete", Message: "Envie enviarEntrevistas, lembrete, ou os dois."},
+		}
+	}
+	if len(wrong) > 0 {
+		request.RefuseFields(w, wrong)
+		return
+	}
+	params.AccountID = accountID
+	changed, err := c.queries.SetGooglePreferences(r.Context(), params)
+	if err == nil && changed == 0 {
+		err = errDisconnected
+	}
+	if err != nil {
+		request.Fail(w, r, c.log, err)
+		return
+	}
+	c.Wake()
+	c.show(w, r, accountID)
 }
 
 // describe never says anything about the credential beyond whether a reconnect can use it.
