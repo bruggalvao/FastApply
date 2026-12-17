@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/lucasmarujo/FastApply/backend/internal/cookie"
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
 	"github.com/lucasmarujo/FastApply/backend/internal/discord"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
@@ -38,7 +39,7 @@ type Auth struct {
 	queries  *queries.Queries
 	portal   *url.URL
 	proxies  int
-	cookies  cookieJar
+	cookies  cookie.Jar
 	attempts *attempts
 	sameSite func(http.Handler) http.Handler
 	log      *slog.Logger
@@ -51,7 +52,7 @@ func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *A
 		queries:  queries.New(pool),
 		portal:   cfg.PortalURL,
 		proxies:  cfg.Proxies,
-		cookies:  cookieJar{secure: cfg.PublicURL.Scheme == "https"},
+		cookies:  cookie.Jar{Secure: cfg.PublicURL.Scheme == "https"},
 		attempts: newAttempts(time.Now),
 		sameSite: trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:      log,

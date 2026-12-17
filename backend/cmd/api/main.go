@@ -54,5 +54,23 @@ func executar() error {
 	if cfg.Discord.Fake {
 		registro.Warn("Discord de mentira ligado: use só para desenvolver")
 	}
-	return servidor.Executar(ctx, servidor.Novo(registro, app.Routes(cfg, pool, registro)...), ouvinte, registro)
+	switch {
+	case cfg.Google.Fake:
+		registro.Warn("Google de mentira ligado: use só para desenvolver")
+	case !cfg.Google.Enabled:
+		registro.Warn("Google Agenda desligada: faltam as variáveis do Google")
+	}
+
+	api := app.New(cfg, pool, registro)
+	// The sync stops with the server and finishes its call to Google before the pool closes.
+	background, pararTarefas := context.WithCancel(ctx)
+	terminou := make(chan struct{})
+	go func() {
+		defer close(terminou)
+		api.Calendar.Run(background)
+	}()
+	err = servidor.Executar(ctx, servidor.Novo(registro, api.Routes...), ouvinte, registro)
+	pararTarefas()
+	<-terminou
+	return err
 }
