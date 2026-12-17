@@ -50,6 +50,21 @@ A visão completa, com stacks, squads e roteiro, está em **[PRODUTO.md](PRODUTO
 
 ## Como rodar
 
+### Comandos do projeto
+
+Na raiz, o `Makefile` reúne os comandos das três partes. No Windows, instale o [Git for Windows](https://git-scm.com/download/win), que inclui o Git Bash, e o GNU Make (`winget install ezwinports.make`). Rode os comandos pelo **Git Bash**, não pelo PowerShell ou Prompt de Comando.
+
+| Comando | Faz |
+|---|---|
+| `make help` | Mostra os comandos disponíveis |
+| `make setup` | Confere Node, Go e Docker, cria os `.env` que faltam e instala as dependências |
+| `make up` / `make down` / `make logs` | Sobe, desliga ou mostra os logs dos serviços |
+| `make lint` / `make format` / `make typecheck` / `make test` | Roda a verificação escolhida nas três partes |
+| `make check` | Roda todas as verificações sem alterar arquivos e informa qual parte falhou |
+| `make test-frontend` | Roda um comando em uma parte; também há `-robo` e `-backend` |
+
+`make format` altera arquivos; `make check` não. Os testes do backend sobem o banco com Docker. No Windows, `go test -race` também precisa de CGO e de um compilador C, como o GCC.
+
 ### Tudo com Docker
 
 O jeito mais rápido de começar. Sobe o portal, a API e o banco com um comando, sem instalar Node nem Go. Precisa só do [Docker Desktop](https://www.docker.com/products/docker-desktop/) no Windows e no macOS, ou do Docker Engine com o Compose 2.22 ou mais novo no Linux.
