@@ -62,10 +62,13 @@ func newCalendar(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, app *A
 	callbackURL := cfg.PublicURL.JoinPath(calendar.CallbackPath)
 	switch {
 	case cfg.Google.Fake:
+		log.Warn("Google de mentira ligado: use só para desenvolver")
 		app.FakeGoogle = google.NewFake(cfg.PublicURL, callbackURL)
 		calendarConfig.Client = app.FakeGoogle.Client()
 	case cfg.Google.Enabled:
 		calendarConfig.Client = google.NewClient(cfg.Google.ClientID, cfg.Google.ClientSecret, callbackURL)
+	default:
+		log.Warn("Google Agenda desligada: faltam as variáveis do Google")
 	}
 	c, err := calendar.New(calendarConfig, pool, log)
 	if err != nil {

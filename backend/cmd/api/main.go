@@ -54,12 +54,6 @@ func executar() error {
 	if cfg.Discord.Fake {
 		registro.Warn("Discord de mentira ligado: use só para desenvolver")
 	}
-	switch {
-	case cfg.Google.Fake:
-		registro.Warn("Google de mentira ligado: use só para desenvolver")
-	case !cfg.Google.Enabled:
-		registro.Warn("Google Agenda desligada: faltam as variáveis do Google")
-	}
 
 	api := app.New(cfg, pool, registro)
 	// The sync stops with the server and finishes its call to Google before the pool closes.
