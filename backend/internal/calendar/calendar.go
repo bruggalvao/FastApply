@@ -68,6 +68,9 @@ type Calendar struct {
 	life   context.Context
 	end    context.CancelFunc
 	passes sync.WaitGroup
+	// mu guards stopped, so no pass joins passes once Run waits for them.
+	mu      sync.Mutex
+	stopped bool
 }
 
 func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) (*Calendar, error) {

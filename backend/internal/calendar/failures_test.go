@@ -447,7 +447,8 @@ func TestARefusedEventWaitsForAChange(t *testing.T) {
 	api.sync(t)
 
 	state := maria.connection()
-	if state.Refused != 1 || state.Pending != 0 || state.Failing || state.SyncedAt == nil {
+	// Criterion 25: with an event refused, not everything was confirmed, so the time of the last sync stays.
+	if state.Refused != 1 || state.Pending != 0 || state.Failing || state.SyncedAt != nil {
 		t.Errorf("after the refusal the connection is %+v", state)
 	}
 	api.event(t, "ana", "Aceita · Tacto")
@@ -461,7 +462,31 @@ func TestARefusedEventWaitsForAChange(t *testing.T) {
 	maria.reschedule(refused, "Recusada", minute(25*time.Hour), 60, saoPaulo)
 	api.sync(t)
 	api.event(t, "ana", "Recusada · Tacto")
-	if state := maria.connection(); state.Refused != 0 || state.Pending != 0 {
+	if state := maria.connection(); state.Refused != 0 || state.Pending != 0 || state.SyncedAt == nil {
 		t.Errorf("after the change the connection is %+v", state)
+	}
+}
+
+// Criterion 21: the first batch Google takes ends the wait, even with more batches to go.
+func TestABatchSentEndsTheWaitBeforeTheLastOne(t *testing.T) {
+	api := newAPI(t)
+	maria := api.login(t, "maria")
+	maria.many(60)
+	maria.connect("ana")
+	api.google.FailNext("create the event", http.StatusServiceUnavailable, "backendError", 1)
+	api.sync(t)
+	if state := maria.connection(); !state.Failing {
+		t.Fatalf("after the failure the connection is %+v", state)
+	}
+
+	api.passTime(t)
+	api.app.Calendar.SyncDue(t.Context())
+	if state := maria.connection(); state.Failing || state.Pending != 10 || api.waitSeconds(t, maria.id) != -1 {
+		t.Errorf("after a batch of 50 sent the connection is %+v, waiting %.1fs", state, api.waitSeconds(t, maria.id))
+	}
+	api.google.FailNext("create the event", http.StatusServiceUnavailable, "backendError", 1)
+	api.app.Calendar.SyncDue(t.Context())
+	if wait := api.waitSeconds(t, maria.id); wait < 58 || wait > 61 {
+		t.Errorf("a failure after a batch sent waits %.1fs, want 1 minute", wait)
 	}
 }

@@ -141,10 +141,10 @@ func TestSyncTriesARefusedEventAgain(t *testing.T) {
 	maria.connect("ana")
 	api.google.FailNext("create the event", http.StatusBadRequest, "invalid", 1)
 	api.sync(t)
-	if state := maria.connection(); state.Refused != 1 {
+	if state := maria.connection(); state.Refused != 1 || state.SyncedAt != nil {
 		t.Fatalf("after the refusal the connection is %+v", state)
 	}
-	if state := maria.act("sync"); state.Refused != 0 || state.Pending != 0 {
+	if state := maria.act("sync"); state.Refused != 0 || state.Pending != 0 || state.SyncedAt == nil {
 		t.Errorf("after the button the connection is %+v", state)
 	}
 	api.event(t, "ana", "Recusada · Tacto")
@@ -506,5 +506,27 @@ func TestNoCallStartsAfterAPauseADisconnectOrAStop(t *testing.T) {
 				t.Errorf("after the %s the event moved from %s to %s", signal, before, after)
 			}
 		})
+	}
+}
+
+// Criterion 22: once the API is stopping, the Sync button answers without starting a pass.
+func TestSyncAfterTheStopStartsNoPass(t *testing.T) {
+	api := newAPI(t)
+	maria := api.login(t, "maria")
+	maria.schedule(maria.apply("Tacto", "Dev"), "Entrevista", minute(48*time.Hour), 60, saoPaulo)
+	maria.connect("ana")
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	api.app.Calendar.Run(ctx)
+
+	if state := maria.act("sync"); state.State != "conectada" {
+		t.Errorf("after the stop the button gives %+v", state)
+	}
+	var claimed bool
+	if err := api.pool.QueryRow(t.Context(), `SELECT lease_until IS NOT NULL FROM google_connection WHERE account_id = $1`, maria.id).Scan(&claimed); err != nil {
+		t.Fatal(err)
+	}
+	if claimed || api.google.Calls() != 0 {
+		t.Error("after the stop the button started a pass")
 	}
 }

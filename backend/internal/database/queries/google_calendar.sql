@@ -73,9 +73,16 @@ WHERE account_id = @account_id AND lease_token = @token;
 UPDATE google_connection SET problem = @problem
 WHERE account_id = @account_id AND lease_token = @token;
 
+-- synced_at only moves when everything was confirmed: an event Google refused keeps it where it was.
 -- name: FinishGoogleSync :exec
 UPDATE google_connection
-SET synced_count = GREATEST(synced_count, @seen), synced_at = now(), failures = 0, retry_at = NULL
+SET synced_count = GREATEST(synced_count, @seen), failures = 0, retry_at = NULL,
+    synced_at = CASE WHEN @confirmed::boolean THEN now() ELSE synced_at END
+WHERE account_id = @account_id AND lease_token = @token;
+
+-- A batch Google took ends the wait after a failure, even with more batches to go.
+-- name: GoogleBatchSent :exec
+UPDATE google_connection SET failures = 0, retry_at = NULL
 WHERE account_id = @account_id AND lease_token = @token;
 
 -- The wait doubles from 1 minute up to 15, with up to a second of jitter.

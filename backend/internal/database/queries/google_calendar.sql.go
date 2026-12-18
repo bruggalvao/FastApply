@@ -182,18 +182,42 @@ func (q *Queries) FailGoogleSync(ctx context.Context, arg FailGoogleSyncParams) 
 
 const finishGoogleSync = `-- name: FinishGoogleSync :exec
 UPDATE google_connection
-SET synced_count = GREATEST(synced_count, $1), synced_at = now(), failures = 0, retry_at = NULL
-WHERE account_id = $2 AND lease_token = $3
+SET synced_count = GREATEST(synced_count, $1), failures = 0, retry_at = NULL,
+    synced_at = CASE WHEN $2::boolean THEN now() ELSE synced_at END
+WHERE account_id = $3 AND lease_token = $4
 `
 
 type FinishGoogleSyncParams struct {
 	Seen      int64
+	Confirmed bool
 	AccountID string
 	Token     *string
 }
 
+// synced_at only moves when everything was confirmed: an event Google refused keeps it where it was.
 func (q *Queries) FinishGoogleSync(ctx context.Context, arg FinishGoogleSyncParams) error {
-	_, err := q.db.Exec(ctx, finishGoogleSync, arg.Seen, arg.AccountID, arg.Token)
+	_, err := q.db.Exec(ctx, finishGoogleSync,
+		arg.Seen,
+		arg.Confirmed,
+		arg.AccountID,
+		arg.Token,
+	)
+	return err
+}
+
+const googleBatchSent = `-- name: GoogleBatchSent :exec
+UPDATE google_connection SET failures = 0, retry_at = NULL
+WHERE account_id = $1 AND lease_token = $2
+`
+
+type GoogleBatchSentParams struct {
+	AccountID string
+	Token     *string
+}
+
+// A batch Google took ends the wait after a failure, even with more batches to go.
+func (q *Queries) GoogleBatchSent(ctx context.Context, arg GoogleBatchSentParams) error {
+	_, err := q.db.Exec(ctx, googleBatchSent, arg.AccountID, arg.Token)
 	return err
 }
 

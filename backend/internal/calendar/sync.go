@@ -40,6 +40,9 @@ func (c *Calendar) Run(ctx context.Context) {
 		return
 	}
 	defer func() {
+		c.mu.Lock()
+		c.stopped = true
+		c.mu.Unlock()
 		c.end()
 		c.passes.Wait()
 	}()
@@ -158,9 +161,18 @@ func (p *pass) run(row queries.ClaimGoogleConnectionRow, force bool) error {
 		}
 	}
 	if len(items) == batch {
-		return nil // still due: the next round continues after other accounts had their turn
+		// Still due: the next round continues after other accounts had their turn.
+		return p.c.queries.GoogleBatchSent(p.work, queries.GoogleBatchSentParams{AccountID: p.accountID, Token: p.token})
 	}
-	return p.c.queries.FinishGoogleSync(p.work, queries.FinishGoogleSyncParams{Seen: row.ChangeCount, AccountID: p.accountID, Token: p.token})
+	counts, err := p.c.queries.CountGoogleWork(p.work, queries.CountGoogleWorkParams{
+		CalendarID: &calendar.ID, AccountID: p.accountID, Reminder: row.ReminderMinutes,
+	})
+	if err != nil {
+		return err
+	}
+	return p.c.queries.FinishGoogleSync(p.work, queries.FinishGoogleSyncParams{
+		Seen: row.ChangeCount, Confirmed: counts.Refused == 0, AccountID: p.accountID, Token: p.token,
+	})
 }
 
 // end records why a pass stopped. Only the person can fix a revoked credential or a deleted calendar; the rest is retried later.

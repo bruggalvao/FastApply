@@ -34,17 +34,31 @@ func (c *Calendar) syncNow(w http.ResponseWriter, r *http.Request, accountID str
 		return
 	}
 	done := make(chan struct{})
-	c.passes.Go(func() {
+	started := c.startPass(func() {
 		defer close(done)
 		c.syncAccount(c.life, accountID, true)
 		c.Wake()
 	})
+	if !started {
+		close(done) // the API is stopping
+	}
 	select {
 	case <-done:
 	case <-time.After(syncWait):
 	case <-r.Context().Done():
 	}
 	c.show(w, r, accountID)
+}
+
+// startPass runs a pass for the Sync button unless Run has begun to stop, so Run waits for every pass it lets in.
+func (c *Calendar) startPass(pass func()) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.stopped {
+		return false
+	}
+	c.passes.Go(pass)
+	return true
 }
 
 // whyNot says why the connection cannot sync now.

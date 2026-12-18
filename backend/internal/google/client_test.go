@@ -97,3 +97,28 @@ func answer(status int, body string) *http.Response {
 	_, _ = recorder.WriteString(body)
 	return recorder.Result()
 }
+
+// A calendar id is never given twice, not even by a fake that restarted and forgot its calendars.
+func TestTheFakeNeverGivesACalendarIDTwice(t *testing.T) {
+	address := &url.URL{Scheme: "http", Host: "localhost:8080"}
+	seen := map[string]bool{}
+	for range 2 {
+		fake := NewFake(address, address.JoinPath("/v1/google-calendar/callback"))
+		refresh, err := fake.Client().Exchange(t.Context(), fakeCode+"ana")
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := fake.Client().Open(t.Context(), refresh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := session.CreateCalendar(t.Context(), "FastApply", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if seen[id] {
+			t.Errorf("the calendar id %s was given twice", id)
+		}
+		seen[id] = true
+	}
+}

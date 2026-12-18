@@ -1,6 +1,7 @@
 package google
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -341,7 +342,8 @@ func (f *Fake) route(w http.ResponseWriter, r *http.Request, account *fakeAccoun
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.issued++
-		calendar := &fakeCalendar{id: fmt.Sprintf("agenda%d@group.calendar.google.com", f.issued), summary: body.Summary, events: map[string]*fakeEvent{}}
+		// Google never gives an id twice, not even after this fake restarts and forgets its calendars.
+		calendar := &fakeCalendar{id: fmt.Sprintf("agenda%d-%s@group.calendar.google.com", f.issued, strings.ToLower(rand.Text()[:8])), summary: body.Summary, events: map[string]*fakeEvent{}}
 		account.calendars = append(account.calendars, calendar)
 		writeJSON(w, http.StatusOK, map[string]any{"id": calendar.id, "summary": calendar.summary})
 		return
