@@ -22,6 +22,7 @@ import (
 
 	"github.com/lucasmarujo/FastApply/backend/api/apitest"
 	"github.com/lucasmarujo/FastApply/backend/internal/app"
+	"github.com/lucasmarujo/FastApply/backend/internal/calendar"
 	"github.com/lucasmarujo/FastApply/backend/internal/config"
 	"github.com/lucasmarujo/FastApply/backend/internal/database/databasetest"
 	"github.com/lucasmarujo/FastApply/backend/internal/google"
@@ -110,6 +111,47 @@ func (a *testAPI) sync(t *testing.T) {
 		}
 	}
 	t.Fatal("the sync never ran out of work")
+}
+
+// passTime ends the wait after a failure, as if its time had come.
+func (a *testAPI) passTime(t *testing.T) {
+	t.Helper()
+	a.exec(t, `UPDATE google_connection SET retry_at = now() WHERE retry_at IS NOT NULL`)
+}
+
+// waitSeconds is how long the account waits before the next attempt, or -1 when it does not wait.
+func (a *testAPI) waitSeconds(t *testing.T, accountID string) float64 {
+	t.Helper()
+	var seconds float64
+	err := a.pool.QueryRow(t.Context(),
+		`SELECT COALESCE(extract(epoch FROM retry_at - now()), -1)::float8 FROM google_connection WHERE account_id = $1`, accountID).Scan(&seconds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return seconds
+}
+
+// secondCopy is another API process on the same database and the same Google, with only its background sync.
+// atOnce is how many accounts it syncs in parallel; 0 is the default.
+func (a *testAPI) secondCopy(t *testing.T, atOnce int) *calendar.Calendar {
+	t.Helper()
+	cfg := testConfig("chave de teste")
+	copied, err := calendar.New(calendar.Config{Client: a.google.Client(), Key: cfg.Google.Key, PortalURL: cfg.PortalURL, AccountsAtOnce: atOnce},
+		a.pool, slog.New(slog.NewJSONHandler(&lockedWriter{w: a.logs}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return copied
+}
+
+// many schedules n interviews in the coming days straight in the database, faster than one request each.
+// It goes before connecting, which publishes everything that has not ended.
+func (p *person) many(n int) {
+	p.t.Helper()
+	application := p.apply("Lote", "Dev")
+	p.api.exec(p.t, `INSERT INTO interview (account_id, application_id, idempotency_key, request_hash, title, starts_at, minutes, time_zone, updated_at)
+		SELECT $1, $2, 'lote-' || n, '\x00', 'Conversa ' || n, date_trunc('minute', now()) + interval '2 days' + n * interval '1 hour', 30, $3, now()
+		FROM generate_series(1, $4::integer) n`, p.id, application, saoPaulo, n)
 }
 
 func (a *testAPI) exec(t *testing.T, statement string, args ...any) {

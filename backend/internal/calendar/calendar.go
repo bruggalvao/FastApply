@@ -47,6 +47,8 @@ type Config struct {
 	PortalURL *url.URL
 	// Secure is true when the API is served over HTTPS.
 	Secure bool
+	// AccountsAtOnce is how many accounts sync in parallel in this copy of the API; 0 means 4.
+	AccountsAtOnce int
 }
 
 type Calendar struct {
@@ -58,6 +60,8 @@ type Calendar struct {
 	cookies cookie.Jar
 	log     *slog.Logger
 	wake    chan struct{}
+	// atOnce is how many accounts sync in parallel.
+	atOnce int32
 }
 
 func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) (*Calendar, error) {
@@ -69,6 +73,10 @@ func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) (*Calendar, error) {
 		cookies: cookie.Jar{Secure: cfg.Secure},
 		log:     log,
 		wake:    make(chan struct{}, 1),
+		atOnce:  accountsAtOnce,
+	}
+	if cfg.AccountsAtOnce > 0 {
+		c.atOnce = int32(cfg.AccountsAtOnce)
 	}
 	if cfg.Client != nil {
 		var err error

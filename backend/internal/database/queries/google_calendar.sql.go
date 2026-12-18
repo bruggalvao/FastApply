@@ -118,7 +118,7 @@ WHERE connected AND sending AND problem IS NULL
     AND change_count > synced_count
     AND (retry_at IS NULL OR retry_at <= now())
     AND (lease_until IS NULL OR lease_until < now())
-ORDER BY retry_at NULLS FIRST, account_id
+ORDER BY lease_until NULLS FIRST, account_id
 LIMIT $2
 `
 
@@ -127,6 +127,7 @@ type DueGoogleAccountsParams struct {
 	MaxAccounts int32
 }
 
+// The account whose last turn ended longest ago goes first, so one with a lot to send does not hold back the others.
 func (q *Queries) DueGoogleAccounts(ctx context.Context, arg DueGoogleAccountsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, dueGoogleAccounts, arg.KeyID, arg.MaxAccounts)
 	if err != nil {
@@ -410,7 +411,7 @@ func (q *Queries) RefuseGoogleEvent(ctx context.Context, arg RefuseGoogleEventPa
 }
 
 const releaseGoogleLease = `-- name: ReleaseGoogleLease :exec
-UPDATE google_connection SET lease_token = NULL, lease_until = NULL
+UPDATE google_connection SET lease_token = NULL, lease_until = now()
 WHERE account_id = $1 AND (lease_token = $2 OR lease_token IS NULL)
 `
 
@@ -420,6 +421,7 @@ type ReleaseGoogleLeaseParams struct {
 }
 
 // A connection change clears the token without waiting, so the lease ends here for both.
+// lease_until keeps when the turn ended, for the order of DueGoogleAccounts.
 func (q *Queries) ReleaseGoogleLease(ctx context.Context, arg ReleaseGoogleLeaseParams) error {
 	_, err := q.db.Exec(ctx, releaseGoogleLease, arg.AccountID, arg.LeaseToken)
 	return err

@@ -12,6 +12,7 @@ ON CONFLICT (account_id) DO UPDATE
 SET connected = true, credential = excluded.credential, problem = NULL, may_create_calendar = true,
     change_count = google_connection.change_count + 1, failures = 0, retry_at = NULL, lease_token = NULL;
 
+-- The account whose last turn ended longest ago goes first, so one with a lot to send does not hold back the others.
 -- name: DueGoogleAccounts :many
 SELECT account_id
 FROM google_connection
@@ -20,7 +21,7 @@ WHERE connected AND sending AND problem IS NULL
     AND change_count > synced_count
     AND (retry_at IS NULL OR retry_at <= now())
     AND (lease_until IS NULL OR lease_until < now())
-ORDER BY retry_at NULLS FIRST, account_id
+ORDER BY lease_until NULLS FIRST, account_id
 LIMIT @max_accounts;
 
 -- Only one sync holds an account at a time. force skips the wait after a failure and runs even with nothing new.
@@ -42,8 +43,9 @@ WHERE account_id = $1 AND lease_token = $2 AND connected AND sending AND problem
 RETURNING calendar_id, reminder_minutes;
 
 -- A connection change clears the token without waiting, so the lease ends here for both.
+-- lease_until keeps when the turn ended, for the order of DueGoogleAccounts.
 -- name: ReleaseGoogleLease :exec
-UPDATE google_connection SET lease_token = NULL, lease_until = NULL
+UPDATE google_connection SET lease_token = NULL, lease_until = now()
 WHERE account_id = $1 AND (lease_token = $2 OR lease_token IS NULL);
 
 -- The one in use first, then the newest.

@@ -17,7 +17,7 @@ import (
 const (
 	// batch is how many interviews one pass sends before other accounts get their turn.
 	batch = 50
-	// accountsAtOnce is how many accounts sync in parallel, in each copy of the API.
+	// accountsAtOnce is how many accounts sync in parallel, in each copy of the API, unless the configuration says otherwise.
 	accountsAtOnce = 4
 	// roundEvery is how often the sync looks for work when nothing woke it.
 	roundEvery = 5 * time.Second
@@ -61,7 +61,7 @@ func (c *Calendar) SyncDue(ctx context.Context) bool {
 	if !c.enabled() || ctx.Err() != nil {
 		return false
 	}
-	accounts, err := c.queries.DueGoogleAccounts(ctx, queries.DueGoogleAccountsParams{KeyID: c.sealer.keyID, MaxAccounts: accountsAtOnce})
+	accounts, err := c.queries.DueGoogleAccounts(ctx, queries.DueGoogleAccountsParams{KeyID: c.sealer.keyID, MaxAccounts: c.atOnce})
 	if err != nil {
 		if ctx.Err() == nil {
 			c.log.ErrorContext(ctx, "a sincronização não achou as contas", "erro", err.Error())
@@ -112,6 +112,9 @@ type pass struct {
 }
 
 func (p *pass) run(row queries.ClaimGoogleConnectionRow, force bool) error {
+	if p.stop.Err() != nil {
+		return errStopping
+	}
 	refresh, err := p.c.sealer.open(p.accountID, row.Credential)
 	if err != nil {
 		return fmt.Errorf("%w: %w", google.ErrRevoked, err)
@@ -283,25 +286,28 @@ func (p *pass) put(session *google.Session, calendar queries.GoogleCalendarsRow,
 			case errors.Is(err, google.ErrDuplicate):
 				mayExist = true // an earlier answer was lost, or the id belongs to a deleted event
 				continue
-			case errors.Is(err, google.ErrNotFound) || errors.Is(err, google.ErrForbidden):
+			case errors.Is(err, google.ErrNotFound):
 				if err := p.checkCalendar(session, calendar); err != nil {
 					return err
 				}
+				return err
+			case !errors.Is(err, google.ErrForbidden):
+				return err
 			}
-			return err
-		}
-
-		current, err := session.GetEvent(p.work, calendar.GoogleID, id)
-		if err == nil && current["status"] != "cancelled" {
-			err = session.UpdateEvent(p.work, calendar.GoogleID, id, replaced(current, fields))
-			if err == nil {
-				return p.sent(calendar, item, reminder)
+			// Forbidden for this id alone: it goes to a new one, below, once the calendar is known to be reachable.
+		} else {
+			current, err := session.GetEvent(p.work, calendar.GoogleID, id)
+			if err == nil && current["status"] != "cancelled" {
+				err = session.UpdateEvent(p.work, calendar.GoogleID, id, replaced(current, fields))
+				if err == nil {
+					return p.sent(calendar, item, reminder)
+				}
+			} else if err == nil {
+				err = google.ErrNotFound // deleted in Google
 			}
-		} else if err == nil {
-			err = google.ErrNotFound // deleted in Google
-		}
-		if !errors.Is(err, google.ErrNotFound) && !errors.Is(err, google.ErrForbidden) {
-			return err
+			if !errors.Is(err, google.ErrNotFound) && !errors.Is(err, google.ErrForbidden) {
+				return err
+			}
 		}
 		if err := p.checkCalendar(session, calendar); err != nil {
 			return err

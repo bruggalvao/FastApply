@@ -44,6 +44,13 @@ type Fake struct {
 	calls    int
 	loud     int
 	failures []fakeFailure
+	holds    []*fakeHold
+}
+
+type fakeHold struct {
+	op       string
+	arrived  chan struct{}
+	released chan struct{}
 }
 
 type fakeAccount struct {
@@ -113,6 +120,9 @@ func (f *Fake) Client() *Client {
 type fakeTransport struct{ fake *Fake }
 
 func (t fakeTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	if err := t.fake.wait(request); err != nil {
+		return nil, err
+	}
 	if err := request.Context().Err(); err != nil {
 		return nil, err
 	}
@@ -137,6 +147,48 @@ func (f *Fake) LoseNextAnswer(op string, status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.failures = append(f.failures, fakeFailure{op, status, "backendError", true})
+}
+
+// Heal is Google coming back: the failures still queued are dropped.
+func (f *Fake) Heal() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failures = nil
+}
+
+// Hold stops the next call of an operation before Google gets it. arrived closes when the call is waiting;
+// it goes on after release, or fails like a call with no answer when its time is up.
+func (f *Fake) Hold(op string) (arrived <-chan struct{}, release func()) {
+	hold := &fakeHold{op: op, arrived: make(chan struct{}), released: make(chan struct{})}
+	f.mu.Lock()
+	f.holds = append(f.holds, hold)
+	f.mu.Unlock()
+	var once sync.Once
+	return hold.arrived, func() { once.Do(func() { close(hold.released) }) }
+}
+
+func (f *Fake) wait(request *http.Request) error {
+	op := operationOf(request)
+	f.mu.Lock()
+	var hold *fakeHold
+	for i, candidate := range f.holds {
+		if candidate.op == op {
+			hold = candidate
+			f.holds = slices.Delete(f.holds, i, i+1)
+			break
+		}
+	}
+	f.mu.Unlock()
+	if hold == nil {
+		return nil
+	}
+	close(hold.arrived)
+	select {
+	case <-hold.released:
+		return nil
+	case <-request.Context().Done():
+		return request.Context().Err()
+	}
 }
 
 // Calls counts the calls to the Calendar API, token refreshes left out.
@@ -253,8 +305,7 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 		writeGoogleError(w, http.StatusUnauthorized, "authError")
 		return
 	}
-	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/calendar/v3/calendars"), "/")
-	// parts: "" | "", calendar | "", calendar, "events" | "", calendar, "events", event
+	parts := calendarPath(r)
 	op := operation(r.Method, len(parts))
 	if len(parts) >= 3 && r.Method != http.MethodGet && r.URL.Query().Get("sendUpdates") != "none" {
 		f.loud++
@@ -296,6 +347,18 @@ func (f *Fake) route(w http.ResponseWriter, r *http.Request, account *fakeAccoun
 	default:
 		writeGoogleError(w, http.StatusNotFound, "notFound")
 	}
+}
+
+// calendarPath splits an API address: "" | "", calendar | "", calendar, "events" | "", calendar, "events", event.
+func calendarPath(r *http.Request) []string {
+	return strings.Split(strings.TrimPrefix(r.URL.Path, "/calendar/v3/calendars"), "/")
+}
+
+func operationOf(r *http.Request) string {
+	if r.URL.Path == "/token" {
+		return "token"
+	}
+	return operation(r.Method, len(calendarPath(r)))
 }
 
 func operation(method string, parts int) string {
