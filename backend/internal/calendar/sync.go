@@ -186,6 +186,12 @@ func (p *pass) end(err error) {
 	}
 }
 
+// ready comes right before every call to Google, so none starts after a pause, a disconnect or the stop signal.
+func (p *pass) ready() error {
+	_, err := p.renew()
+	return err
+}
+
 // renew comes before every call to Google: it fails when the API is stopping or the connection changed.
 func (p *pass) renew() (queries.RenewGoogleLeaseRow, error) {
 	if p.stop.Err() != nil {
@@ -257,6 +263,9 @@ func (p *pass) apply(session *google.Session, calendar queries.GoogleCalendarsRo
 }
 
 func (p *pass) remove(session *google.Session, calendar queries.GoogleCalendarsRow, item queries.GoogleWorkRow) error {
+	if err := p.ready(); err != nil {
+		return err
+	}
 	err := session.DeleteEvent(p.work, calendar.GoogleID, eventID(item.ID, deref(item.Generation)))
 	if errors.Is(err, google.ErrNotFound) || errors.Is(err, google.ErrForbidden) {
 		err = p.checkCalendar(session, calendar) // the event was already gone, unless the whole calendar is
@@ -284,6 +293,9 @@ func (p *pass) put(session *google.Session, calendar queries.GoogleCalendarsRow,
 	for range 3 {
 		id := eventID(item.ID, generation)
 		if !mayExist {
+			if err := p.ready(); err != nil {
+				return err
+			}
 			event := replaced(map[string]any{"id": id}, fields)
 			err := session.InsertEvent(p.work, calendar.GoogleID, event)
 			switch {
@@ -302,8 +314,14 @@ func (p *pass) put(session *google.Session, calendar queries.GoogleCalendarsRow,
 			}
 			// Forbidden for this id alone: it goes to a new one, below, once the calendar is known to be reachable.
 		} else {
+			if err := p.ready(); err != nil {
+				return err
+			}
 			current, err := session.GetEvent(p.work, calendar.GoogleID, id)
 			if err == nil && current["status"] != "cancelled" {
+				if err := p.ready(); err != nil {
+					return err
+				}
 				err = session.UpdateEvent(p.work, calendar.GoogleID, id, replaced(current, fields))
 				if err == nil {
 					return p.sent(calendar, item, reminder)
@@ -324,9 +342,6 @@ func (p *pass) put(session *google.Session, calendar queries.GoogleCalendarsRow,
 			return err
 		}
 		generation, mayExist = generation+1, false
-		if _, err := p.renew(); err != nil {
-			return err
-		}
 	}
 	return fmt.Errorf("%w: the event ids kept being taken", google.ErrUnavailable)
 }
@@ -340,6 +355,9 @@ func (p *pass) sent(calendar queries.GoogleCalendarsRow, item queries.GoogleWork
 
 // checkCalendar tells a missing event from a missing calendar.
 func (p *pass) checkCalendar(session *google.Session, calendar queries.GoogleCalendarsRow) error {
+	if err := p.ready(); err != nil {
+		return err
+	}
 	err := session.CheckCalendar(p.work, calendar.GoogleID)
 	switch {
 	case errors.Is(err, google.ErrNotFound):

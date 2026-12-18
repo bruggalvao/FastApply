@@ -1,6 +1,7 @@
 package calendar_test
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -460,5 +461,50 @@ func TestTheButtonsRefuseOtherSitesAndOtherAccounts(t *testing.T) {
 	joao.refused("sync", http.StatusConflict)
 	if state := maria.connection(); state.State != "conectada" {
 		t.Errorf("after Joao's buttons Maria's connection is %+v", state)
+	}
+}
+
+// Criteria 22, 26 and 29: a pause, a disconnect or the stop signal that arrives while the sync reads an event
+// lets that read finish, and no change starts after it.
+func TestNoCallStartsAfterAPauseADisconnectOrAStop(t *testing.T) {
+	for _, signal := range []string{"pause", "disconnect", "stop"} {
+		t.Run(signal, func(t *testing.T) {
+			api := newAPI(t)
+			maria := api.login(t, "maria")
+			item := maria.schedule(maria.apply("Tacto", "Dev"), "Entrevista", minute(48*time.Hour), 60, saoPaulo)
+			maria.connect("ana")
+			api.sync(t)
+			before := api.event(t, "ana", "Entrevista · Tacto").Start
+			maria.reschedule(item, "Entrevista", minute(50*time.Hour), 60, saoPaulo)
+
+			arrived, release := api.google.Hold("read the event")
+			t.Cleanup(release)
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				api.app.Calendar.SyncDue(ctx)
+			}()
+			waitFor(t, arrived, "the read never started")
+			calls := api.google.Calls()
+			switch signal {
+			case "pause":
+				maria.adjust(map[string]any{"enviarEntrevistas": false})
+			case "disconnect":
+				maria.act("disconnect")
+			case "stop":
+				stop()
+			}
+			release()
+			waitFor(t, done, "the sync never ended")
+
+			if got := api.google.Calls() - calls; got != 1 {
+				t.Errorf("after the %s, %d calls, want only the read in flight", signal, got)
+			}
+			if after := api.event(t, "ana", "Entrevista · Tacto").Start; after != before {
+				t.Errorf("after the %s the event moved from %s to %s", signal, before, after)
+			}
+		})
 	}
 }

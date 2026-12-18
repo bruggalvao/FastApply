@@ -2,8 +2,8 @@
 
 **Approved**: 2026-12-17 - user: "aprovado, pode começar pela entrega 1"
 **Settled mid-build:** none
-**Review:**
-**Fix pass:**
+**Review:** sent at 1dc2ae0
+**Fix pass:** done - the sync renews the lease right before every call to Google (it renewed only once per interview, so a read followed by a change let the change start after a pause, a disconnect or the stop signal); the reviewer's probe became TestNoCallStartsAfterAPauseADisconnectOrAStop. The notes are left as they are
 **Break the plan:** round 1 - critical: 2, high: 6. Critical: (1) trocar da conta Google A para a B e voltar criava uma segunda agenda em A, com eventos em dobro: a API agora guarda todas as agendas que criou e procura nelas antes de criar outra (door 1, 30). (2) mudar um evento que a pessoa apagou podia dar certo sem ele voltar: a API agora lê o evento antes de mudar, e um apagado ganha id novo (door 2, 12, 16). High: (3) depois de uma queda longa, uma mudança esperava até 1 hora: cada mudança agora tenta na hora (11), e o limite da espera virou pergunta (21). (4) subir com a chave errada desconectava as pessoas para sempre: a credencial diz qual chave a cifrou, e a chave certa traz tudo de volta (door 3, 20). (5) trocar de conta durante um envio podia deixar uma entrevista de fora: o vínculo é por agenda, e só quem ainda tem a reserva grava o resultado (door 1, door 2, 30). (6) perder a resposta ao criar a agenda deixa uma agenda vazia sobrando, e não há como evitar: virou limite declarado (19). (7) evento transformado em dia inteiro não podia ser remarcado: a API troca o evento inteiro em vez de só alguns campos (16). (8) evento movido para outra agenda fica fora do alcance: limite declarado em `Out of scope`
 
 ## Problem
