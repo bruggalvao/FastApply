@@ -33,7 +33,12 @@ func Routes(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) []servidor.
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) *App {
-	authConfig := auth.Config{PublicURL: cfg.PublicURL, PortalURL: cfg.PortalURL, Proxies: cfg.Proxies}
+	authConfig := auth.Config{
+		PublicURL: cfg.PublicURL,
+		PortalURL: cfg.PortalURL,
+		Proxies:   cfg.Proxies,
+		Limits:    auth.Limits{Reads: cfg.ReadLimit, Writes: cfg.WriteLimit},
+	}
 	callbackURL := cfg.PublicURL.JoinPath(auth.CallbackPath)
 	app := &App{}
 	app.Calendar = newCalendar(cfg, pool, log, app)

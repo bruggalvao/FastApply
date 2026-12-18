@@ -104,6 +104,8 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 | `PORTAL_URL` | Sim | Endereço do portal, para onde a pessoa volta depois do login |
 | `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
 | `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0` |
+| `API_LIMITE_LEITURAS` | Não | Pedidos `GET` por minuto que cada conta pode fazer. O padrão é `120` |
+| `API_LIMITE_ESCRITAS` | Não | Pedidos que mudam algo (`POST`, `PATCH`, `DELETE`) por minuto, por conta. O padrão é `30` |
 | `DISCORD_FALSO` | Não | `true` liga o Discord de mentira. Só funciona em desenvolvimento e em `localhost` |
 | `API_EM_CONTAINER` | Não | `true` deixa o Discord e o Google de mentira escutarem em `0.0.0.0`, dentro do container. Só o `compose.yaml` da raiz usa, e ele abre a porta só em `127.0.0.1` |
 | `DISCORD_CLIENT_ID` | Sem o Discord de mentira | Identificação do aplicativo no Discord |
@@ -123,6 +125,12 @@ As três variáveis do Google de verdade vão juntas. Sem nenhuma delas e sem `G
 ### Bloqueio por tentativas
 
 Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele por 15 minutos. Contam código recusado pelo Discord e pessoa fora da comunidade. Quem já está logado continua usando. A contagem fica na memória: reiniciar a API zera.
+
+### Limite de pedidos
+
+Cada conta pode fazer 120 leituras e 30 escritas por minuto, contadas em separado (veja `API_LIMITE_LEITURAS` e `API_LIMITE_ESCRITAS`). O login, que ainda não tem conta, conta pelo IP. Encerrar uma sessão conta por sessão, e sair não tem limite, para ninguém ficar preso na conta. Cookies de sessões que não existem contam pelo IP, com o mesmo número das leituras; depois disso, os pedidos com cookie desse IP são recusados sem consultar o banco. Quem passa do limite recebe `429` com o código `muitos_pedidos` e o `Retry-After` em segundos. Toda resposta limitada traz `RateLimit-Limit`, `RateLimit-Remaining` e `RateLimit-Reset`, para o portal saber quanto ainda cabe. O `/healthz` não tem limite.
+
+A contagem também fica na memória de cada processo: com mais de uma cópia da API, cada uma conta a sua parte.
 
 **Antes de publicar**, confira duas coisas:
 
@@ -169,6 +177,8 @@ Mude junto o `api/openapi.yaml`. Um teste falha se uma rota ou uma resposta não
 ## Verificações
 
 Os testes usam um PostgreSQL de verdade: deixe o `docker compose up -d --wait database` da raiz rodando. Cada teste cria e apaga o próprio banco, sem mexer nos seus dados. Para usar outro servidor, defina `TESTE_BANCO_URL`.
+
+Da raiz, `make check-backend` roda todas as verificações abaixo, e `make test-backend` roda só os testes.
 
 Instale o [golangci-lint v2.16.0](https://github.com/golangci/golangci-lint/releases/tag/v2.16.0), a mesma versão usada no GitHub. O detector de corrida exige CGO habilitado e um compilador C. Rode os comandos em `backend/`.
 
