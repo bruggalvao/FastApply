@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { useDesktop } from '@/estado/largura'
 import { useLoja } from '@/estado/loja'
 import { IslandToast } from './fluid/island-toast/IslandToast'
+import { Aviso } from './ui/Aviso'
 
 const DURACAO_DO_AVISO = 4500
 
 export function Avisos() {
   const aviso = useLoja((s) => s.aviso)
   const avisar = useLoja((s) => s.avisar)
+  const desktop = useDesktop()
   const camada = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -18,26 +21,31 @@ export function Avisos() {
     return () => clearTimeout(relogio)
   }, [aviso, avisar])
 
-  const acao = useMemo(() => {
-    const desfazer = aviso?.desfazer
-    if (!desfazer) return undefined
-    return (
-      <button
-        type="button"
-        className="-mr-3 min-h-9 rounded-full px-3 font-semibold underline underline-offset-4"
-        onClick={() => {
-          desfazer()
-          avisar(null)
-        }}
-      >
-        Desfazer
-      </button>
-    )
+  const desfazer = useMemo(() => {
+    const voltar = aviso?.desfazer
+    if (!voltar) return undefined
+    return () => {
+      voltar()
+      avisar(null)
+    }
   }, [aviso, avisar])
+  const acao = useMemo(
+    () =>
+      desfazer && (
+        <button type="button" className="-mr-3 min-h-9 rounded-full px-3 font-semibold underline underline-offset-4" onClick={desfazer}>
+          Desfazer
+        </button>
+      ),
+    [desfazer],
+  )
 
   return (
     <div id="avisos" ref={camada} popover="manual">
-      <IslandToast message={aviso?.texto ?? null} action={acao} />
+      {desktop ? (
+        <IslandToast message={aviso?.texto ?? null} action={acao} />
+      ) : (
+        aviso && <Aviso texto={aviso.texto} acao={desfazer && { nome: 'Desfazer', aoClicar: desfazer }} />
+      )}
     </div>
   )
 }

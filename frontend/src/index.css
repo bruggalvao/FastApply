@@ -386,9 +386,18 @@
   color: var(--texto-apagado);
 }
 
+/* Com viewport-fit=cover, os modais e os avisos desviam da câmera e da barra do iPhone. */
+dialog[aria-labelledby="titulo-modal"] {
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+/* No mobile, o detalhe e a nova candidatura encostam nas bordas e cuidam das próprias margens. */
+dialog[aria-labelledby="titulo-modal"]:has([data-sem-margem]) {
+  padding: 0;
+}
+
 #avisos {
   position: fixed;
-  inset: 12px 0 auto;
+  inset: max(12px, env(safe-area-inset-top)) 0 auto;
   width: 100%;
   margin: 0;
   padding: 0 12px;
@@ -401,6 +410,16 @@
   pointer-events: auto;
   width: fit-content;
   margin-inline: auto;
+}
+/* No mobile, o aviso fica embaixo, 20px acima da barra de abas (16 de margem e 76 de altura). */
+@media (width < 64rem) {
+  #avisos {
+    inset: auto 0 calc(max(16px, env(safe-area-inset-bottom)) + 96px);
+    padding: 0 16px;
+  }
+  #avisos > * {
+    margin-inline: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
