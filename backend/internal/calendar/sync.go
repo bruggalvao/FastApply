@@ -39,6 +39,12 @@ func (c *Calendar) Run(ctx context.Context) {
 	if !c.enabled() {
 		return
 	}
+	defer func() {
+		c.end()
+		c.passes.Wait()
+	}()
+	stopLife := context.AfterFunc(ctx, c.end)
+	defer stopLife()
 	ticker := time.NewTicker(roundEvery)
 	defer ticker.Stop()
 	for {

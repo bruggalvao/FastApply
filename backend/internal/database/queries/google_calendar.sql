@@ -1,6 +1,9 @@
+-- Syncing is a pass in flight, or one about to start because there is work and no wait after a failure.
 -- name: GoogleState :one
 SELECT connected, credential, problem, sending, reminder_minutes, synced_at, failures, calendar_id,
-    COALESCE(lease_until > now(), false)::boolean AS syncing
+    (COALESCE(lease_until > now(), false)
+        OR (connected AND sending AND problem IS NULL AND change_count > synced_count
+            AND (retry_at IS NULL OR retry_at <= now())))::boolean AS syncing
 FROM google_connection
 WHERE account_id = $1;
 
@@ -146,9 +149,33 @@ WHERE interview_id = @interview_id AND calendar_id = @calendar_id;
 UPDATE google_connection SET change_count = change_count + 1, retry_at = NULL
 WHERE account_id = $1;
 
+-- Pausing ends the lease at once, so no new call starts.
 -- name: SetGooglePreferences :execrows
 UPDATE google_connection
 SET sending = COALESCE(sqlc.narg(sending), sending),
     reminder_minutes = COALESCE(sqlc.narg(reminder), reminder_minutes),
-    change_count = change_count + 1, retry_at = NULL
+    change_count = change_count + 1, retry_at = NULL,
+    lease_token = CASE WHEN sqlc.narg(sending)::boolean IS FALSE THEN NULL ELSE lease_token END
 WHERE account_id = @account_id AND connected;
+
+-- The Sync button. It allows a new calendar, which is how one deleted in Google comes back, and tries refused events again.
+-- name: RequestGoogleSync :execrows
+UPDATE google_connection
+SET may_create_calendar = true, problem = NULL, change_count = change_count + 1, retry_at = NULL
+WHERE account_id = @account_id AND connected AND sending AND problem IS DISTINCT FROM 'reconectar'
+    AND substring(credential FROM 2 FOR 8) = @key_id::bytea;
+
+-- Keeps the credential and the calendars, so reconnecting does not open Google. Only a refused credential stays a problem.
+-- name: DisconnectGoogle :exec
+UPDATE google_connection
+SET connected = false, lease_token = NULL,
+    problem = CASE WHEN problem = 'reconectar' THEN problem END
+WHERE account_id = $1;
+
+-- Connects again with the credential kept at disconnect, and looks for the calendar it had before making one.
+-- name: ReconnectGoogle :execrows
+UPDATE google_connection
+SET connected = true, problem = NULL, may_create_calendar = true, change_count = change_count + 1,
+    failures = 0, retry_at = NULL, lease_token = NULL
+WHERE account_id = @account_id AND problem IS DISTINCT FROM 'reconectar'
+    AND substring(credential FROM 2 FOR 8) = @key_id::bytea;

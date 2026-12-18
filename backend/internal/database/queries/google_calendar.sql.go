@@ -110,6 +110,19 @@ func (q *Queries) CountGoogleWork(ctx context.Context, arg CountGoogleWorkParams
 	return i, err
 }
 
+const disconnectGoogle = `-- name: DisconnectGoogle :exec
+UPDATE google_connection
+SET connected = false, lease_token = NULL,
+    problem = CASE WHEN problem = 'reconectar' THEN problem END
+WHERE account_id = $1
+`
+
+// Keeps the credential and the calendars, so reconnecting does not open Google. Only a refused credential stays a problem.
+func (q *Queries) DisconnectGoogle(ctx context.Context, accountID string) error {
+	_, err := q.db.Exec(ctx, disconnectGoogle, accountID)
+	return err
+}
+
 const dueGoogleAccounts = `-- name: DueGoogleAccounts :many
 SELECT account_id
 FROM google_connection
@@ -224,7 +237,9 @@ func (q *Queries) GoogleCalendars(ctx context.Context, arg GoogleCalendarsParams
 
 const googleState = `-- name: GoogleState :one
 SELECT connected, credential, problem, sending, reminder_minutes, synced_at, failures, calendar_id,
-    COALESCE(lease_until > now(), false)::boolean AS syncing
+    (COALESCE(lease_until > now(), false)
+        OR (connected AND sending AND problem IS NULL AND change_count > synced_count
+            AND (retry_at IS NULL OR retry_at <= now())))::boolean AS syncing
 FROM google_connection
 WHERE account_id = $1
 `
@@ -241,6 +256,7 @@ type GoogleStateRow struct {
 	Syncing         bool
 }
 
+// Syncing is a pass in flight, or one about to start because there is work and no wait after a failure.
 func (q *Queries) GoogleState(ctx context.Context, accountID string) (GoogleStateRow, error) {
 	row := q.db.QueryRow(ctx, googleState, accountID)
 	var i GoogleStateRow
@@ -394,6 +410,28 @@ func (q *Queries) NextGoogleGeneration(ctx context.Context, arg NextGoogleGenera
 	return err
 }
 
+const reconnectGoogle = `-- name: ReconnectGoogle :execrows
+UPDATE google_connection
+SET connected = true, problem = NULL, may_create_calendar = true, change_count = change_count + 1,
+    failures = 0, retry_at = NULL, lease_token = NULL
+WHERE account_id = $1 AND problem IS DISTINCT FROM 'reconectar'
+    AND substring(credential FROM 2 FOR 8) = $2::bytea
+`
+
+type ReconnectGoogleParams struct {
+	AccountID string
+	KeyID     []byte
+}
+
+// Connects again with the credential kept at disconnect, and looks for the calendar it had before making one.
+func (q *Queries) ReconnectGoogle(ctx context.Context, arg ReconnectGoogleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reconnectGoogle, arg.AccountID, arg.KeyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const refuseGoogleEvent = `-- name: RefuseGoogleEvent :exec
 UPDATE google_event SET refused_version = $1
 WHERE interview_id = $2 AND calendar_id = $3
@@ -452,6 +490,27 @@ func (q *Queries) RenewGoogleLease(ctx context.Context, arg RenewGoogleLeasePara
 	return i, err
 }
 
+const requestGoogleSync = `-- name: RequestGoogleSync :execrows
+UPDATE google_connection
+SET may_create_calendar = true, problem = NULL, change_count = change_count + 1, retry_at = NULL
+WHERE account_id = $1 AND connected AND sending AND problem IS DISTINCT FROM 'reconectar'
+    AND substring(credential FROM 2 FOR 8) = $2::bytea
+`
+
+type RequestGoogleSyncParams struct {
+	AccountID string
+	KeyID     []byte
+}
+
+// The Sync button. It allows a new calendar, which is how one deleted in Google comes back, and tries refused events again.
+func (q *Queries) RequestGoogleSync(ctx context.Context, arg RequestGoogleSyncParams) (int64, error) {
+	result, err := q.db.Exec(ctx, requestGoogleSync, arg.AccountID, arg.KeyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const saveGoogleConnection = `-- name: SaveGoogleConnection :exec
 INSERT INTO google_connection (account_id, connected, credential, may_create_calendar, change_count)
 VALUES ($1, true, $2, true, 1)
@@ -497,7 +556,8 @@ const setGooglePreferences = `-- name: SetGooglePreferences :execrows
 UPDATE google_connection
 SET sending = COALESCE($1, sending),
     reminder_minutes = COALESCE($2, reminder_minutes),
-    change_count = change_count + 1, retry_at = NULL
+    change_count = change_count + 1, retry_at = NULL,
+    lease_token = CASE WHEN $1::boolean IS FALSE THEN NULL ELSE lease_token END
 WHERE account_id = $3 AND connected
 `
 
@@ -507,6 +567,7 @@ type SetGooglePreferencesParams struct {
 	AccountID string
 }
 
+// Pausing ends the lease at once, so no new call starts.
 func (q *Queries) SetGooglePreferences(ctx context.Context, arg SetGooglePreferencesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setGooglePreferences, arg.Sending, arg.Reminder, arg.AccountID)
 	if err != nil {

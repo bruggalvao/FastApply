@@ -876,6 +876,92 @@ paths:
           $ref: '#/components/responses/ErroInterno'
         '503':
           $ref: '#/components/responses/GoogleIndisponivel'
+  /v1/google-calendar/sync:
+    post:
+      tags: [Google Agenda]
+      operationId: sincronizarGoogle
+      summary: Sincroniza agora
+      description: |
+        Envia na hora o que falta, sem esperar a próxima tentativa depois de uma falha, e tenta de novo os eventos que o
+        Google recusou. Com a agenda apagada no Google (`agenda_apagada`), cria uma agenda nova com as entrevistas que não
+        terminaram.
+
+        Responde em até 10 s. O que não coube nesse tempo continua sozinho, com `sincronizando` verdadeiro e
+        `pendentes` maior que zero. Se o Google falhar, responde 200 com `googleComFalha` verdadeiro, e `sincronizadaEm`
+        continua com a hora anterior.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A conexão depois desta sincronização.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConexaoGoogle'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '409':
+          $ref: '#/components/responses/GoogleDesconectado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/GoogleIndisponivel'
+  /v1/google-calendar/disconnect:
+    post:
+      tags: [Google Agenda]
+      operationId: desconectarGoogle
+      summary: Desconecta o Google Agenda
+      description: |
+        Para de enviar. Os eventos que já estão no Google ficam lá, e ainda avisam. O acesso continua guardado e a
+        permissão continua dada no Google, então religar não abre o Google: para remover o acesso, a pessoa o tira na
+        própria conta Google. Desconectar quem já está desconectado não muda nada.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A conexão, `desconectada`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConexaoGoogle'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/GoogleIndisponivel'
+  /v1/google-calendar/reconnect:
+    post:
+      tags: [Google Agenda]
+      operationId: religarGoogle
+      summary: Religa com o acesso guardado
+      description: |
+        Volta a `conectada` sem abrir o Google, na mesma agenda, e envia o que mudou enquanto estava desconectada. Se a
+        agenda foi apagada no Google nesse meio-tempo, cria outra. Só funciona com `podeReligar` verdadeiro; sem acesso
+        guardado, ou com o acesso recusado pelo Google, responde 409 e a pessoa conecta por `connect`.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A conexão, `conectada`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConexaoGoogle'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '409':
+          $ref: '#/components/responses/GoogleDesconectado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/GoogleIndisponivel'
   /v1/google-calendar/connect:
     get:
       tags: [Google Agenda]
@@ -1262,7 +1348,9 @@ components:
             que ainda cabe, ou um aviso na hora de começar.
         sincronizando:
           type: boolean
-          description: Uma sincronização está em andamento agora.
+          description: |
+            Há envio para o Google em andamento, ou prestes a começar porque algo mudou. Falso durante a espera depois
+            de uma falha, quando `googleComFalha` diz por quê.
         sincronizadaEm:
           description: Quando tudo o que havia foi confirmado pelo Google pela última vez. Nulo antes da primeira vez.
           oneOf:
@@ -1450,7 +1538,9 @@ components:
             detail: Esta sessão não existe.
             codigo: nao_encontrado
     GoogleDesconectado:
-      description: A conta não está conectada ao Google Agenda. Nada mudou.
+      description: |
+        A conexão não permite isso agora: está desconectada, o Google recusou o acesso, não há acesso guardado ou o envio
+        está pausado. O `detail` diz qual. Nada mudou.
       content:
         application/problem+json:
           schema:

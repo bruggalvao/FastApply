@@ -81,6 +81,7 @@ type fakeFailure struct {
 
 // FakeEvent is an event as the person sees it in Google.
 type FakeEvent struct {
+	// Calendar is the id of the calendar that holds it.
 	Calendar    string
 	ID          string
 	Summary     string
@@ -218,6 +219,19 @@ func (f *Fake) Calendars(account string) []string {
 	return names
 }
 
+// CalendarIDs lists the ids of the calendars of an account that were not deleted, oldest first.
+func (f *Fake) CalendarIDs(account string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var ids []string
+	for _, calendar := range f.accounts[account].calendars {
+		if !calendar.deleted {
+			ids = append(ids, calendar.id)
+		}
+	}
+	return ids
+}
+
 // Events lists the events of an account that were not deleted, in every calendar, in the order they were created.
 func (f *Fake) Events(account string) []FakeEvent {
 	f.mu.Lock()
@@ -229,7 +243,7 @@ func (f *Fake) Events(account string) []FakeEvent {
 		}
 		for _, id := range calendar.order {
 			if event := calendar.events[id]; !event.cancelled {
-				events = append(events, readEvent(calendar.summary, id, event.data))
+				events = append(events, readEvent(calendar.id, id, event.data))
 			}
 		}
 	}

@@ -2,11 +2,13 @@
 package calendar
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -62,6 +64,10 @@ type Calendar struct {
 	wake    chan struct{}
 	// atOnce is how many accounts sync in parallel.
 	atOnce int32
+	// life ends when Run stops; the passes the Sync button starts stop with it, and Run waits for them.
+	life   context.Context
+	end    context.CancelFunc
+	passes sync.WaitGroup
 }
 
 func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) (*Calendar, error) {
@@ -75,6 +81,7 @@ func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) (*Calendar, error) {
 		wake:    make(chan struct{}, 1),
 		atOnce:  accountsAtOnce,
 	}
+	c.life, c.end = context.WithCancel(context.Background())
 	if cfg.AccountsAtOnce > 0 {
 		c.atOnce = int32(cfg.AccountsAtOnce)
 	}
@@ -93,6 +100,9 @@ func (c *Calendar) Routes(guard Guard, visit Visit) []servidor.Route {
 	return []servidor.Route{
 		{Pattern: "GET " + path, Handler: guard(c.show)},
 		{Pattern: "PATCH " + path, Handler: guard(c.adjust)},
+		{Pattern: "POST " + path + "/sync", Handler: guard(c.syncNow)},
+		{Pattern: "POST " + path + "/disconnect", Handler: guard(c.disconnect)},
+		{Pattern: "POST " + path + "/reconnect", Handler: guard(c.reconnect)},
 		{Pattern: "GET " + path + "/connect", Handler: visit(c.connect)},
 		{Pattern: "GET " + CallbackPath, Handler: visit(c.callback)},
 	}
@@ -195,7 +205,7 @@ func (c *Calendar) describe(r *http.Request, accountID string) (response, error)
 	usable := row.Credential != nil && c.sealer.mine(row.Credential)
 	switch {
 	case !row.Connected:
-		answer.CanReconnect = usable && row.Problem == nil
+		answer.CanReconnect, answer.Syncing = usable && row.Problem == nil, false
 		return answer, nil
 	case !usable || row.Problem != nil && *row.Problem == stateReconnect:
 		answer.State = stateReconnect
@@ -204,6 +214,7 @@ func (c *Calendar) describe(r *http.Request, accountID string) (response, error)
 	default:
 		answer.State = stateConnected
 	}
+	answer.Syncing = answer.Syncing && answer.State == stateConnected
 	counts, err := c.queries.CountGoogleWork(r.Context(), queries.CountGoogleWorkParams{
 		CalendarID: row.CalendarID, AccountID: accountID, Reminder: row.ReminderMinutes,
 	})

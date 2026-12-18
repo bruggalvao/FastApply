@@ -113,6 +113,34 @@ func (a *testAPI) sync(t *testing.T) {
 	t.Fatal("the sync never ran out of work")
 }
 
+// syncHeld starts a sync whose next call of op waits, and returns once that call is waiting.
+// finish lets the call go and waits for the sync to end.
+func (a *testAPI) syncHeld(t *testing.T, op string) (finish func()) {
+	t.Helper()
+	arrived, release := a.google.Hold(op)
+	t.Cleanup(release)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		a.app.Calendar.SyncDue(t.Context())
+	}()
+	waitFor(t, arrived, "the held call to Google never started")
+	return func() {
+		t.Helper()
+		release()
+		waitFor(t, done, "the sync never ended")
+	}
+}
+
+func waitFor(t *testing.T, signal <-chan struct{}, failure string) {
+	t.Helper()
+	select {
+	case <-signal:
+	case <-time.After(10 * time.Second):
+		t.Fatal(failure)
+	}
+}
+
 // passTime ends the wait after a failure, as if its time had come.
 func (a *testAPI) passTime(t *testing.T) {
 	t.Helper()

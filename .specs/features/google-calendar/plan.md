@@ -139,7 +139,7 @@ stateDiagram-v2
 | `POST /v1/google-calendar/disconnect` | nada | a conexão | `200`, `401`, `403`, `503` | quem tem sessão; sem ela, 401; origem estranha, 403 |
 | `POST /v1/google-calendar/sync` | nada | a conexão, em até 10 s | `200`, `401`, `403`, `409`, `503` | quem tem sessão; sem ela, 401; origem estranha, 403 |
 
-A conexão tem `estado` (`indisponivel`, `desconectada`, `conectada`, `reconectar`, `agenda_apagada`), `enviarEntrevistas`, `lembrete` (10, 30 ou 60), `sincronizando`, `sincronizadaEm` (milissegundos ou nulo), `pendentes`, `recusadas`, `googleComFalha` e `podeReligar` (há credencial guardada, então religar não abre o Google).
+A conexão tem `estado` (`indisponivel`, `desconectada`, `conectada`, `reconectar`, `agenda_apagada`), `enviarEntrevistas`, `lembrete` (10, 30 ou 60), `sincronizando` (há envio em andamento, ou prestes a começar porque algo mudou e não há espera depois de uma falha), `sincronizadaEm` (milissegundos ou nulo), `pendentes`, `recusadas`, `googleComFalha` e `podeReligar` (há credencial guardada, então religar não abre o Google).
 
 A volta ao portal é `PORTAL_URL/?google=conectada#integracoes` ou `PORTAL_URL/?erro_google=<código>#integracoes`, com `sem_sessao`, `pedido_invalido`, `cancelada`, `sem_permissao`, `codigo_recusado`, `google_indisponivel`, `indisponivel` ou `erro_interno`.
 

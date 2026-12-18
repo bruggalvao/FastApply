@@ -96,13 +96,7 @@ func TestACopyLeavesAloneTheAccountAnotherIsSyncing(t *testing.T) {
 	maria.schedule(maria.apply("Tacto", "Dev"), "Entrevista", minute(48*time.Hour), 60, saoPaulo)
 	maria.connect("ana")
 
-	arrived, release := api.google.Hold("create the event")
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		api.app.Calendar.SyncDue(t.Context())
-	}()
-	<-arrived
+	finish := api.syncHeld(t, "create the event")
 	calls := api.google.Calls()
 	if api.secondCopy(t, 0).SyncDue(t.Context()) || api.google.Calls() != calls {
 		t.Error("the second copy synced an account the first one holds")
@@ -110,8 +104,7 @@ func TestACopyLeavesAloneTheAccountAnotherIsSyncing(t *testing.T) {
 	if state := maria.connection(); !state.Syncing {
 		t.Errorf("during the sync the connection is %+v", state)
 	}
-	release()
-	<-done
+	finish()
 	api.event(t, "ana", "Entrevista · Tacto")
 }
 
@@ -183,13 +176,17 @@ func TestALostCalendarLeavesOneEmptyAndTheEventsInTheOther(t *testing.T) {
 	api.passTime(t)
 	api.sync(t)
 
-	calendars := api.google.Calendars("ana")
+	calendars := api.google.CalendarIDs("ana")
 	if len(calendars) != 2 {
 		t.Fatalf("Google has %d calendars, want the lost one and the one in use", len(calendars))
 	}
-	for _, summary := range []string{"Primeira · Tacto", "Segunda · Tacto"} {
-		if event := api.event(t, "ana", summary); event.Calendar != calendars[1] {
-			t.Errorf("%q is in %s, want %s", summary, event.Calendar, calendars[1])
+	events := api.google.Events("ana")
+	if len(events) != 2 {
+		t.Errorf("Google has %d events, want 2", len(events))
+	}
+	for _, event := range events {
+		if event.Calendar != calendars[1] {
+			t.Errorf("%q is in %s, want the calendar in use, %s", event.Summary, event.Calendar, calendars[1])
 		}
 	}
 }
@@ -357,13 +354,14 @@ func TestStoppingFinishesTheCallInFlightAndStartsNoOther(t *testing.T) {
 	maria.connect("ana")
 
 	arrived, release := api.google.Hold("create the event")
+	t.Cleanup(release)
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		api.app.Calendar.Run(ctx)
 	}()
-	<-arrived
+	waitFor(t, arrived, "the call to Google never started")
 	calls := api.google.Calls()
 	stop()
 	select {
