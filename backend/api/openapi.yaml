@@ -862,6 +862,8 @@ paths:
                 $ref: '#/components/schemas/ConexaoGoogle'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
     patch:
@@ -906,6 +908,8 @@ paths:
           $ref: '#/components/responses/PedidoGrande'
         '422':
           $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
         '503':
@@ -938,6 +942,8 @@ paths:
           $ref: '#/components/responses/OrigemRecusada'
         '409':
           $ref: '#/components/responses/GoogleDesconectado'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
         '503':
@@ -964,6 +970,8 @@ paths:
           $ref: '#/components/responses/SemSessao'
         '403':
           $ref: '#/components/responses/OrigemRecusada'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
         '503':
@@ -992,6 +1000,8 @@ paths:
           $ref: '#/components/responses/OrigemRecusada'
         '409':
           $ref: '#/components/responses/GoogleDesconectado'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
         '503':
@@ -1013,6 +1023,8 @@ paths:
           headers:
             Location:
               $ref: '#/components/headers/Location'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/google-calendar/callback:
@@ -1058,6 +1070,8 @@ paths:
           headers:
             Location:
               $ref: '#/components/headers/Location'
+        '429':
+          $ref: '#/components/responses/MuitosPedidos'
         '500':
           $ref: '#/components/responses/ErroInterno'
 components:
