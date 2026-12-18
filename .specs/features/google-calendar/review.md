@@ -23,7 +23,7 @@ Atende ao pedido, às respostas Q1-Q17 e aos 35 critérios, com uma exceção qu
 
 ## Notes
 
-- A sonda foi um `_test.go` descartável no pacote `calendar_test`, em bancos que o próprio teste cria e apaga. A cópia fica em `C:\Users\Chevettinho\AppData\Local\Temp\claude\s\363047667307\scratchpad\review\zz_probe_test.go`, e nenhum arquivo ficou no repositório.
+- A sonda foi um `_test.go` descartável no pacote `calendar_test`, em bancos que o próprio teste cria e apaga. A cópia ficou numa pasta temporária fora do repositório, e nenhum arquivo ficou nele; a sonda virou o teste `TestNoCallStartsAfterAPauseADisconnectOrAStop`.
 - `go vet ./...` e `go test ./...` passam (calendar 25,8 s). Os únicos arquivos de teste no diff são novos, então os testes da #5, da #6 e da #33 não mudaram (critério 33).
 - API em `localhost:8080`, só leitura e sem sessão: `/healthz` 200; `GET /v1/google-calendar` 401 `sem_sessao`; `/connect` e `/callback` 302 para `/?erro_google=sem_sessao#integracoes`; `POST /sync` com `Origin` de outro site 403 `origem_recusada`.
 - `StartGoogleEvent`, `SentGoogleEvent`, `NextGoogleGeneration` e `RefuseGoogleEvent` não conferem `lease_token`, ao contrário da door 1 ("o resultado só é gravado com a mesma reserva"). Isso é inofensivo enquanto a reserva não vence no meio de uma passada, mas uma passada presa por mais de 60 s, com outra assumindo, pode pular uma geração e deixar um evento órfão. Sem sonda, porque exige travar o banco.
