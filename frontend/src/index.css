@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@usefluid/motion/theme.css";
 
 /*
   Tema do design v2 (design/fastapply.figcraft, coleção FastApply).
@@ -129,17 +128,8 @@
   --azul: var(--marca-ciano-claro);
   --folha: var(--status-verde);
 
+  /* A cor do bichinho da fila vazia (src/componentes/fluid/pet). */
   --fluid-accent: light-dark(#111111, #ffce00);
-  --fluid-on-accent: light-dark(#ffffff, #111111);
-  --fluid-surface: var(--superficie-cartao);
-  --fluid-surface-2: var(--superficie-elevada);
-  --fluid-text: var(--texto-principal);
-  --fluid-text-2: var(--texto-apagado);
-  --fluid-border: var(--superficie-divisor);
-  --fluid-focus: var(--marca-ciano-claro);
-  --fluid-radius: 14px;
-  --fluid-font: var(--font-sans);
-  --fluid-scrim: var(--superficie-veu);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -351,10 +341,6 @@
   background: var(--superficie-cartao);
   border-radius: 24px;
 }
-@utility tom-marca {
-  --fluid-accent: var(--marca-ciano);
-  --fluid-on-accent: var(--texto-sobre-cor);
-}
 @utility campo {
   min-height: 48px;
   width: 100%;
@@ -386,18 +372,9 @@
   color: var(--texto-apagado);
 }
 
-/* Com viewport-fit=cover, os modais e os avisos desviam da câmera e da barra do iPhone. */
-dialog[aria-labelledby="titulo-modal"] {
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-}
-/* No mobile, o detalhe e a nova candidatura encostam nas bordas e cuidam das próprias margens. */
-dialog[aria-labelledby="titulo-modal"]:has([data-sem-margem]) {
-  padding: 0;
-}
-
 #avisos {
   position: fixed;
-  inset: max(12px, env(safe-area-inset-top)) 0 auto;
+  inset: auto 0 24px;
   width: 100%;
   margin: 0;
   padding: 0 12px;

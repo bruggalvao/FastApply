@@ -92,7 +92,15 @@ export function MenuConta({ posicao, className, gatilho, rotulo, acoes = [] }: P
               </div>
             </div>
             {acoes.map((acao) => (
-              <ItemMenu key={acao.nome} role="menuitem" onClick={escolher(acao.fazer)}>
+              <ItemMenu
+                key={acao.nome}
+                role="menuitem"
+                onClick={escolher(() => {
+                  // O item some com o menu. O foco vai para o botão da conta, que o recebe de volta quando a busca ou o modal fechar.
+                  caixa.current?.querySelector<HTMLButtonElement>('button')?.focus()
+                  acao.fazer()
+                })}
+              >
                 {acao.nome}
               </ItemMenu>
             ))}

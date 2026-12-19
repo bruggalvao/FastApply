@@ -11,7 +11,6 @@ import { useDesktop } from './estado/largura'
 import { useRobo } from './estado/robo'
 import { type Rota, type RotaDesktop, useRota } from './estado/rota'
 import { useSessao } from './estado/sessao'
-import { useTela } from './estado/tela'
 import Entrar from './telas/Entrar'
 import { Carregando } from './telas/mobile/Carregando'
 import EntrarMobile from './telas/mobile/Entrar'
@@ -40,7 +39,18 @@ const TELAS_MOBILE: Record<Rota, ReturnType<typeof lazy>> = {
   dados: lazy(() => import('./telas/mobile/Dados')),
 }
 
+/** O motion vale também para a barra de abas do carregamento. */
 export function App() {
+  return (
+    <LazyMotion features={domMax} strict>
+      <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 420, damping: 36 }}>
+        <Conteudo />
+      </MotionConfig>
+    </LazyMotion>
+  )
+}
+
+function Conteudo() {
   const situacao = useSessao((s) => s.situacao)
   const desktop = useDesktop()
   const rota = useRota()
@@ -62,7 +72,6 @@ function Portal() {
   const rota = useRota()
   const rolagem = useRef<HTMLElement>(null)
   const desktop = useDesktop()
-  const comModal = useTela((s) => s.aberto)
   const buscando = useBuscaAberta() && !desktop
   const rotaDesktop = rota === 'dados' ? 'perfil' : rota
   const Tela = desktop ? TELAS[rotaDesktop] : TELAS_MOBILE[rota]
@@ -72,33 +81,31 @@ function Portal() {
   }, [rota])
 
   return (
-    <LazyMotion features={domMax} strict>
-      <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 420, damping: 36 }}>
-        <div inert={buscando} className="flex h-full bg-superficie-lateral">
-          <Barra rota={desktop ? rotaDesktop : rota} />
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-superficie-fundo max-lg:pr-[env(safe-area-inset-right)] max-lg:pl-[env(safe-area-inset-left)] lg:my-2.5 lg:mr-2.5 lg:rounded-cartao">
-            {desktop && <Topo rota={rotaDesktop} />}
-            <main ref={rolagem} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-              <AnimatePresence mode="wait" initial={false}>
-                <m.div
-                  key={desktop ? rotaDesktop : `mobile-${rota}`}
-                  className="h-full"
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
-                >
-                  <Suspense fallback={desktop ? null : <Carregando rota={rota} />}>
-                    <Tela />
-                  </Suspense>
-                </m.div>
-              </AnimatePresence>
-            </main>
-          </div>
+    <>
+      <div inert={buscando} className="flex h-full bg-superficie-lateral">
+        <Barra rota={desktop ? rotaDesktop : rota} />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-superficie-fundo max-lg:pr-[env(safe-area-inset-right)] max-lg:pl-[env(safe-area-inset-left)] lg:my-2.5 lg:mr-2.5 lg:rounded-cartao">
+          {desktop && <Topo rota={rotaDesktop} />}
+          <main ref={rolagem} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            <AnimatePresence mode="wait" initial={false}>
+              <m.div
+                key={desktop ? rotaDesktop : `mobile-${rota}`}
+                className="h-full"
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
+              >
+                <Suspense fallback={desktop ? null : <Carregando rota={rota} />}>
+                  <Tela />
+                </Suspense>
+              </m.div>
+            </AnimatePresence>
+          </main>
         </div>
-        {!desktop && <BuscaCheia />}
-        <Modais />
-        {(desktop || !comModal) && <Avisos />}
-      </MotionConfig>
-    </LazyMotion>
+      </div>
+      {!desktop && <BuscaCheia />}
+      <Modais />
+      <Avisos />
+    </>
   )
 }

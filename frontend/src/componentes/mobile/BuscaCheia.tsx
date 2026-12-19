@@ -36,7 +36,7 @@ function Painel() {
   const candidaturas = useLoja((s) => s.candidaturas)
   const abrir = useTela((s) => s.abrir)
   const [busca, setBusca] = useState('')
-  const [origem] = useState(() => document.activeElement)
+  const [origem] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
   const termo = normalizar(busca.trim())
   const achadas = useMemo(
     () => filtrar(candidaturas, { busca, etapa: 'todas', plataforma: 'todas' }).slice(0, termo === '' ? RECENTES : MAXIMO),
@@ -47,7 +47,7 @@ function Painel() {
 
   useEffect(
     () => () => {
-      if (origem instanceof HTMLElement && origem.isConnected) origem.focus()
+      if (origem?.isConnected) origem.focus()
     },
     [origem],
   )
@@ -87,7 +87,8 @@ function Painel() {
                   className="min-h-16!"
                   onSelect={() => {
                     fecharBusca()
-                    abrir({ tipo: 'candidatura', id: c.id })
+                    // O item some junto com a busca: ao fechar o detalhe, o foco volta para quem abriu a busca.
+                    abrir({ tipo: 'candidatura', id: c.id }, origem)
                   }}
                 >
                   <LogoEmpresa nome={c.empresa} />

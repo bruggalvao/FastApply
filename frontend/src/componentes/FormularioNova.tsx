@@ -4,7 +4,6 @@ import { useDesktop } from '@/estado/largura'
 import { useLoja } from '@/estado/loja'
 import { useTela } from '@/estado/tela'
 import { Botao } from './ui/Botao'
-import { FecharFolha } from './mobile/FecharFolha'
 import { BotaoRedondo } from './ui/BotaoRedondo'
 import { BotaoSeta } from './ui/BotaoSeta'
 import { Campo } from './ui/Campo'
@@ -26,8 +25,7 @@ export function FormularioNova() {
   return (
     <form
       noValidate
-      data-sem-margem={desktop ? undefined : ''}
-      className={desktop ? 'grid gap-5 p-6 sm:p-8' : 'mx-auto grid w-full max-w-[640px] gap-[18px] px-4 pb-[max(24px,env(safe-area-inset-bottom))]'}
+      className={desktop ? 'grid gap-5 p-8' : 'mx-auto grid w-full max-w-[640px] gap-[18px] px-4 pb-6'}
       onSubmit={(e) => {
         e.preventDefault()
         setTentou(true)
@@ -36,7 +34,6 @@ export function FormularioNova() {
         fechar()
       }}
     >
-      {!desktop && <FecharFolha className="-mb-[18px] justify-self-center" />}
       <div className="flex items-start justify-between gap-4">
         <h2
           id="titulo-modal"

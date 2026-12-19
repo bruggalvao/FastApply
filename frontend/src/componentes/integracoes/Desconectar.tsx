@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useDesktop } from '@/estado/largura'
 import { cn } from '@/lib/cn'
-import { MorphDialog } from '../fluid/morph-dialog/MorphDialog'
 import { Botao } from '../ui/Botao'
+import { Dialogo } from '../ui/Dialogo'
 
 const BOTAO = 'h-11 rounded-full px-[22px] texto-rotulo transition-transform active:scale-95'
 
@@ -22,7 +22,7 @@ function NoDialogo({ titulo, aviso, onConfirmar, className }: Props) {
       <button type="button" aria-haspopup="dialog" onClick={() => setAberto(true)} className={cn(BOTAO, 'bg-neutro-branco text-texto-sobre-cor', className)}>
         Desconectar
       </button>
-      <MorphDialog open={aberto} onClose={fechar} labelledBy={id} className="w-[min(358px,100%)]! bg-superficie-cartao!">
+      <Dialogo aberto={aberto} aoFechar={fechar} forma="alerta" rotulo={id}>
         <div className="p-7 max-[359px]:p-5">
           <h2 id={id} className="text-texto-principal titulo-card">
             {titulo}
@@ -37,7 +37,7 @@ function NoDialogo({ titulo, aviso, onConfirmar, className }: Props) {
             </Botao>
           </div>
         </div>
-      </MorphDialog>
+      </Dialogo>
     </>
   )
 }

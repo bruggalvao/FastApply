@@ -40,7 +40,11 @@ export default function Candidaturas() {
     <Pagina titulo="Candidaturas" resumo={`${vivas.length} no total, ${vivas.length - grupos.recusada.length} ativas`}>
       <button
         type="button"
-        onClick={abrirBusca}
+        onClick={(e) => {
+          // No Safari, tocar no botão não dá foco a ele, e a busca não saberia para onde voltar.
+          e.currentTarget.focus()
+          abrirBusca()
+        }}
         className="flex h-11 w-full items-center gap-2.5 rounded-full bg-superficie-cartao px-4 text-left text-texto-apagado texto-campo"
       >
         <Animado icone={SearchIcon} className="size-4" />

@@ -34,10 +34,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
   }
 
   return (
-    <div
-      data-sem-margem={desktop ? undefined : ''}
-      className="flex min-h-full flex-col gap-6 p-6 sm:p-10 max-lg:mx-auto max-lg:w-full max-lg:max-w-[640px] max-lg:gap-5 max-lg:px-4 max-lg:pt-[calc(env(safe-area-inset-top)+12px)] max-lg:pb-0"
-    >
+    <div className="flex min-h-full flex-col gap-6 lg:p-10 max-lg:mx-auto max-lg:w-full max-lg:max-w-[640px] max-lg:gap-5 max-lg:px-4 max-lg:pt-3 max-lg:pb-0">
       {!desktop && <BotaoRedondo acao="voltar" aria-label="Voltar" onClick={fechar} className="-mb-1" />}
       <header className="flex items-start gap-5 max-lg:items-center max-lg:gap-4">
         <Avatar nome={empresa} tamanho="g" />
@@ -177,7 +174,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
         </footer>
       ) : (
         <footer className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-2 bg-superficie-fundo px-4 pt-4 pb-[max(24px,env(safe-area-inset-bottom))]">
-          <Botao tipo="escuro" tamanho="g" onClick={guardar} className="max-[359px]:px-5">
+          <Botao tipo="escuro" tamanho="g" onClick={guardar} className="max-[359px]:px-4">
             Arquivar
           </Botao>
           <LinkBotaoSeta
@@ -185,9 +182,9 @@ export function DetalheCandidatura({ id }: { id: string }) {
             href={enderecoDaVaga(candidatura)}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-w-0 flex-1 whitespace-nowrap max-[359px]:gap-2 max-[359px]:pl-5"
+            className="min-w-0 flex-1 whitespace-nowrap max-[359px]:gap-1 max-[359px]:pl-4"
           >
-            Abrir a vaga
+            Buscar a vaga
           </LinkBotaoSeta>
         </footer>
       )}

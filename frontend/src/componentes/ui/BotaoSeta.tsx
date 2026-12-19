@@ -15,7 +15,7 @@ const classe = (tipo: Tipo, className?: string) =>
 
 function Seta({ tipo }: { tipo: Tipo }) {
   return (
-    <span aria-hidden className={cn('grid size-11 place-items-center rounded-full bg-texto-sobre-cor text-lg', SETA[tipo])}>
+    <span aria-hidden className={cn('grid size-11 shrink-0 place-items-center rounded-full bg-texto-sobre-cor text-lg', SETA[tipo])}>
       <span className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">→</span>
     </span>
   )

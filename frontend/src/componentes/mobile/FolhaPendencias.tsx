@@ -3,15 +3,13 @@ import { useTela } from '@/estado/tela'
 import { LogoEmpresa } from '../Empresa'
 import { plural } from '../resumo'
 import { BotaoSeta } from '../ui/BotaoSeta'
-import { FecharFolha } from './FecharFolha'
 
 /** Pendências no mobile (M12): as vagas que pararam no captcha, e o caminho para resolver na Fila. */
 export function FolhaPendencias() {
   const pendencias = useLoja((s) => s.pendencias)
   const { fechar, verPendencias } = useTela()
   return (
-    <div data-sem-margem="" className="mx-auto flex w-full max-w-[640px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))]">
-      <FecharFolha className="self-center" />
+    <div className="mx-auto flex w-full max-w-[640px] flex-col px-4 pb-6">
       <h2 id="titulo-modal" className="font-titulo text-[36px] leading-tight font-medium text-texto-principal max-[359px]:text-[32px]">
         Precisa de você
       </h2>

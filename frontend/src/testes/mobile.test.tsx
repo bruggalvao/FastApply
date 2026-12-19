@@ -94,6 +94,9 @@ describe('navegação do mobile', () => {
     expect(screen.getByRole('menuitem', { name: 'Buscar' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Nova candidatura' }))
     expect(useTela.getState()).toMatchObject({ aberto: true, modal: { tipo: 'nova' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Pessoa Demo, abrir menu da conta' })).toHaveFocus()
   })
   it.each<[Rota, string]>([
     ['mentor', 'Mentor IA'],
@@ -152,6 +155,14 @@ describe('busca em tela cheia', () => {
     await userEvent.click(screen.getAllByRole('option')[0])
     await fechou()
     expect(useTela.getState()).toMatchObject({ aberto: true, modal: { tipo: 'candidatura', id: primeira.id } })
+  })
+  it('fechar o detalhe devolve o foco a quem abriu a busca', async () => {
+    await abrirBusca()
+    await userEvent.click(screen.getAllByRole('option')[0])
+    await fechou()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: /Empresa ou cargo/ })).toHaveFocus()
   })
   it('avisa quando não acha candidatura e mantém os atalhos', async () => {
     await abrirBusca()
@@ -228,7 +239,7 @@ describe('detalhe, desconectar e carregando', () => {
     const c = useLoja.getState().candidaturas.find((x) => x.plataforma === 'LinkedIn' && !x.arquivada)
     if (!c) throw new Error('faltou exemplo do LinkedIn')
     act(() => useTela.getState().abrir({ tipo: 'candidatura', id: c.id }))
-    const link = screen.getByRole('link', { name: 'Abrir a vaga' })
+    const link = screen.getByRole('link', { name: 'Buscar a vaga' })
     const endereco = new URL(link.getAttribute('href') ?? '')
     expect(endereco.host).toBe('www.linkedin.com')
     expect(endereco.searchParams.get('keywords')).toBe(`${c.empresa} ${c.cargo}`)
@@ -240,7 +251,7 @@ describe('detalhe, desconectar e carregando', () => {
     // O jsdom não abre popover, então o aviso conta como escondido.
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer', hidden: true }))
     expect(useLoja.getState().candidaturas.find((x) => x.id === c.id)?.arquivada).toBe(false)
-    expect(screen.queryByText('Candidatura arquivada')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Candidatura arquivada')).not.toBeInTheDocument())
   })
   it('a nova candidatura abre numa folha, pede os campos e adiciona', async () => {
     await abrir('candidaturas', 'Candidaturas')
@@ -255,7 +266,10 @@ describe('detalhe, desconectar e carregando', () => {
     expect(useLoja.getState().candidaturas[0]).toMatchObject({ empresa: 'Empresa Nova', cargo: 'Dev', plataforma: 'LinkedIn' })
     expect(useTela.getState().aberto).toBe(false)
     act(() => useTela.getState().abrir({ tipo: 'nova' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    // Um botão só: a alça, que fecha com toque e com teclado.
+    const alca = screen.getByRole('button', { name: 'Fechar' })
+    alca.focus()
+    await userEvent.keyboard('{Enter}')
     expect(useTela.getState().aberto).toBe(false)
   })
   it('desconectar o robô pede certeza num diálogo', async () => {
@@ -265,7 +279,7 @@ describe('detalhe, desconectar e carregando', () => {
       return within(screen.getByRole('dialog', { name: 'Desconectar o robô?' }))
     }
     await userEvent.click((await pedir()).getByRole('button', { name: 'Deixar ligado' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(useIntegracoes.getState().roboConectado).toBe(true)
     await userEvent.click((await pedir()).getByRole('button', { name: 'Desconectar' }))
     expect(useIntegracoes.getState().roboConectado).toBe(false)
